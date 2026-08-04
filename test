@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบทดสอบออนไลน์ป้องกันการทุจริต</title>
+    <!-- นำเข้า Tailwind CSS สำหรับการตกแต่งที่สวยงามและรองรับมือถือ -->
+    <script src="https://tailwindcss.com"></script>
+    <style>
+        /* บล็อกการคลุมดำและคัดลอกข้อความป้องกันการเอาโจทย์ไปค้นหาใน Google */
+        body {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans min-h-screen">
+
+    <div class="max-w-md mx-auto bg-white min-h-screen shadow-lg flex flex-col">
+        <!-- Header -->
+        <header class="bg-blue-600 text-white p-4 text-center sticky top-0 z-50 shadow">
+            <h1 class="text-xl font-bold">แบบทดสอบอิเล็กทรอนิกส์</h1>
+            <p class="text-xs mt-1">ไดโอด, ซีเนอร์ไดโอด & ทรานซิสเตอร์</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 p-4">
+            <!-- หน้าลงทะเบียนเข้าสอบ -->
+            <div id="login-screen" class="space-y-4 pt-10">
+                <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded text-sm text-yellow-700">
+                    <strong>⚠️ กฎการสอบ:</strong> ห้ามสลับหน้าจอ ห้ามออกจากแอป หรือเปิดแท็บอื่นเด็ดขาด ระบบจะเตือนและหักคะแนน/ส่งข้อสอบทันทีหากตรวจพบการทุจริต!
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-medium mb-1">ชื่อ-นามสกุล นักเรียน</label>
+                    <input type="text" id="student-name" class="w-full border rounded p-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="กรอกชื่อของคุณ">
+                </div>
+                <button onclick="startExam()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded transition">
+                    เริ่มทำข้อสอบ
+                </button>
+            </div>
+
+            <!-- หน้าทำข้อสอบ -->
+            <div id="quiz-screen" class="hidden space-y-6">
+                <!-- ข้อมูลผู้สอบและตัวเตือน -->
+                <div class="flex justify-between items-center bg-gray-50 p-2 rounded text-sm border">
+                    <div>ผู้สอบ: <span id="display-name" class="font-bold text-blue-600"></span></div>
+                    <div class="text-red-600 font-bold">สลับหน้าจอไปแล้ว: <span id="cheat-count">0</span>/2 ครั้ง</div>
+                </div>
+
+                <!-- พื้นที่แสดงคำถาม -->
+                <div id="questions-container" class="space-y-6 pb-20">
+                    <!-- คำถามจะถูกสร้างขึ้นตรงนี้ด้วย JavaScript -->
+                </div>
+
+                <!-- ปุ่มส่งข้อสอบ -->
+                <button onclick="submitExam()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg shadow-lg fixed bottom-4 left-0 right-0 max-w-md mx-auto px-4 z-40">
+                    ส่งข้อสอบทั้งหมด
+                </button>
+            </div>
+
+            <!-- หน้าแสดงผลลัพธ์ -->
+            <div id="result-screen" class="hidden text-center space-y-4 pt-10">
+                <div class="text-5xl">🎉</div>
+                <h2 class="text-2xl font-bold text-gray-800">ส่งข้อสอบเรียบร้อยแล้ว</h2>
+                <p class="text-gray-600" id="result-student"></p>
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-6 max-w-xs mx-auto">
+                    <p class="text-sm text-gray-500 uppercase tracking-wide">คะแนนที่ได้</p>
+                    <p class="text-4xl font-extrabold text-blue-600 my-2"><span id="score">0</span> / <span id="total-questions">0</span></p>
+                </div>
+                <p id="cheat-warning-final" class="text-sm text-red-600 hidden font-bold">*(มีการพยายามสลับหน้าจอระหว่างสอบ)</p>
+                <button onclick="location.reload()" class="bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded">
+                    ทำใหม่อีกครั้ง
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- 🧠 JavaScript ระบบควบคุมการสอบ -->
+    <script>
+        // คลังข้อสอบ 30 ข้อ (ตัวอย่างบางส่วนเพื่อความกระชับ สามารถเพิ่มให้ครบได้)
+        const rawQuestions = [
+            { q: "โครงสร้างของไดโอดเกิดจากการต่อกันของสารกึ่งตัวนำชนิดใด?", choices: ["สารชนิด P กับสารชนิด N", "สารชนิด N กับสารชนิด N", "สารชนิด P กับสารชนิด P", "สารชนิด P สารชนิด N และสารชนิด P"], answer: "สารชนิด P กับสารชนิด N" },
+            { q: "หน้าที่หลักของไดโอดในวงจรอิเล็กทรอนิกส์คืออะไร?", choices: ["ยอมให้กระแสไฟฟ้าไหลผ่านได้ทิศทางเดียว", "ยอมให้กระแสไฟฟ้าไหลผ่านได้ทั้งสองทิศทาง", "ควบคุมแรงดันไฟฟ้าให้คงที่ตลอดเวลา", "ขยายสัญญาณกระแสสลับให้แรงขึ้น"], answer: "ยอมให้กระแสไฟฟ้าไหลผ่านได้ทิศทางเดียว" },
+            { q: "แรงดันไฟฟ้าที่เริ่มทำให้ไดโอดชนิดซิลิคอน (Silicon) นำกระแสไฟฟ้าได้ มีค่าประมาณเท่าใด?", choices: ["0.7 โวลต์", "0.1 โวลต์", "0.3 โวลต์", "1.2 โวลต์"], answer: "0.7 โวลต์" },
+            { q: "หน้าที่หลักของซีเนอร์ไดโอดในวงจรคืออะไร?", choices: ["รักษาระดับแรงดันไฟฟ้าให้คงที่", "ขยายกระแสไฟฟ้า", "กรองความถี่ของสัญญาณวิทยุ", "แปลงพลังงานแสงเป็นพลังงานไฟฟ้า"], answer: "รักษาระดับแรงดันไฟฟ้าให้คงที่" },
+            { q: "หากซีเนอร์ไดโอดมีพิกัดแรงดัน 5.1V ถูกต่อไบอัสกลับด้วยแรงดัน 9V แรงดันตกคร่อมจะมีค่าเท่าใด?", choices: ["5.1 โวลต์", "0 โวลต์", "3.9 โวลต์", "9 โวลต์"], answer: "5.1 โวลต์" },
+            { q: "ทรานซิสเตอร์แบบรอยต่อสัญญัติ (BJT) มีขาทั้งหมดกี่ขา?", choices: ["3 ขา", "2 ขา", "4 ขา", "5 ขา"], answer: "3 ขา" },
+            { q: "ขาของทรานซิสเตอร์ BJT มีชื่อเรียกว่าอะไรบ้าง?", choices: ["Emitter, Base, Collector", "Anode, Cathode, Gate", "Source, Drain, Gate", "MT1, MT2, Gate"], answer: "Emitter, Base, Collector" },
+            { q: "วิธีสังเกตสัญลักษณ์ทรานซิสเตอร์ชนิด NPN คือข้อใด?", choices: ["ลูกศรที่ขา E ชี้ออกจากตัว Base", "ลูกศรที่ขา E ชี้เข้าหาตัว Base", "มีลูกศรชี้เข้าทั้งขา C และขา E", "ไม่มีลูกศรที่ขาใดๆ เลย"], answer: "ลูกศรที่ขา E ชี้ออกจากตัว Base" }
+        ];
+
+        let cheatCount = 0;
+        let examStarted = false;
+
+        // ฟังก์ชันสุ่มลำดับอาร์เรย์ (Fisher-Yates Shuffle)
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        // เริ่มเข้าสู่การสอบ
+        function startExam() {
+            const nameInput = document.getElementById('student-name').value.trim();
+            if (!nameInput) {
+                alert('กรุณากรอกชื่อ-นามสกุลก่อนเข้าสอบครับ');
+                return;
+            }
+
+            examStarted = true;
+            document.getElementById('display-name').innerText = nameInput;
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+
+            renderQuestions();
+            setupAntiCheat();
+        }
+
+        // สร้างรายการคำถามและสลับตัวเลือกรายบุคคล
+        function renderQuestions() {
+            const container = document.getElementById('questions-container');
+            container.innerHTML = '';
+
+            rawQuestions.forEach((item, index) => {
+                // คัดลอกชอยส์มาสุ่มใหม่สำหรับนักเรียนคนนี้โดยเฉพาะ เพื่อไม่ให้ซ้ำกัน
+                let shuffledChoices = shuffle([...item.choices]);
+
+                let qDiv = document.createElement('div');
+                qDiv.className = "bg-white p-4 rounded-lg shadow-sm border border-gray-200 space-y-3";
+                
+                let qTitle = document.createElement('h3');
+                qTitle.className = "font-bold text-gray-800";
+                qTitle.innerText = `${index + 1}. ${item.q}`;
+                qDiv.appendChild(qTitle);
+
+                let choicesDiv = document.createElement('div');
+                choicesDiv.className = "space-y-2";
+
+                shuffledChoices.forEach(choice => {
+                    let label = document.createElement('label');
+                    label.className = "flex items-center space-x-3 p-3 border rounded-lg cursor-pointer hover:bg-gray-50 bg-white transition";
+                    label.innerHTML = `
+                        <input type="radio" name="question-${index}" value="${choice}" class="h-5 w-5 text-blue-600 focus:ring-blue-500">
+                        <span class="text-gray-700 text-sm">${choice}</span>
+                    `;
+                    choicesDiv.appendChild(label);
+                });
+
+                qDiv.appendChild(choicesDiv);
+                container.appendChild(qDiv);
+            });
+        }
+
+        // ระบบจับโกง: ตรวจจับการสลับหน้าจอ (Anti-Cheat)
+        function setupAntiCheat() {
+            // ตรวจสอบเมื่อหน้าต่างเว็บเบราว์เซอร์หลุดโฟกัส (สลับแอป, กดปุ่ม Home, ลากแถบแจ้งเตือนลงมา)
+            window.addEventListener('blur', triggerCheatWarning);
+            
+            // ตรวจสอบเมื่อมีการเปลี่ยนแท็บ (Tab Switching)
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') {
+                    triggerCheatWarning();
+                }
+            });
+        }
+
+        function triggerCheatWarning() {
+            if (!examStarted) return;
+            
+            cheatCount++;
+            document.getElementById('cheat-count').innerText = cheatCount;
+
+            if (cheatCount >= 2) {
+                alert('🚨 คุณละเมิดกฎการสอบเกิน 2 ครั้ง ระบบจะทำการส่งข้อสอบของคุณโดยอัตโนมัติทันที!');
+                submitExam();
+            } else {
+                alert(`⚠️ คำเตือนครั้งที่ ${cheatCount}: ห้ามออกจากหน้าจอสอบเด็ดขาด! หากทำอีกครั้งระบบจะส่งข้อสอบทันที`);
+            }
+        }
+
+        // ประมวลผลและส่งข้อสอบ
+        function submitExam() {
+            examStarted = false; // ปิดระบบตรวจจับชั่วคราวเพื่อส่งคะแนน
